@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+         (request.auth.token.email == "geandean@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll(['name', 'company', 'contact', 'email', 'productName', 'description', 'targetPrice', 'moq', 'totalScore', 'status']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.company is string && data.company.size() > 0 && data.company.size() < 100 &&
+             data.contact is string && data.contact.size() > 0 && data.contact.size() < 50 &&
+             data.email is string && data.email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$') &&
+             data.productName is string && data.productName.size() > 0 && data.productName.size() < 200 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 5000 &&
+             data.targetPrice is string && data.targetPrice.size() > 0 && data.targetPrice.size() < 100 &&
+             data.moq is string && data.moq.size() > 0 && data.moq.size() < 100 &&
+             data.totalScore is int && data.totalScore >= 0 &&
+             data.status in ['상담 진행', '보완 요청', '미진행'];
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'role']) &&
+             data.email is string && data.email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$') &&
+             data.role in ['admin', 'user'];
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['applicationId', 'date', 'time', 'amount', 'status']) &&
+             data.applicationId is string && data.applicationId.size() > 0 &&
+             data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.time is string && data.time.size() > 0 &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['pending', 'confirmed', 'cancelled', 'bank_transfer_pending'];
+    }
+
+    // ===============================================================
+    // Collections
+    // ===============================================================
+
+    // Users collection: Only the user can read their own data, admins can read all
+    // Users can only create their own document with 'user' role
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'user';
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Applications collection: 
+    // - Anyone can create an application (unauthenticated allowed for lead forms)
+    // - Only admins can read, update, or delete applications
+    match /applications/{docId} {
+      allow create: if isValidApplication(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Bookings collection:
+    // - Anyone can create a booking (unauthenticated allowed)
+    // - Only admins can read, update, or delete bookings
+    match /bookings/{docId} {
+      allow create: if isValidBooking(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Booking Blackouts (Admin only)
+    match /bookingBlackouts/{date} {
+      allow read: if true; // Publicly readable to show unavailable dates
+      allow write: if isAdmin();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

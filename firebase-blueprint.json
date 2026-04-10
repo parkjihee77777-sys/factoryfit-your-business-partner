@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "Application": {
+      "title": "Application",
+      "description": "A manufacturing consultation application submitted by a potential client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique application ID." },
+        "name": { "type": "string", "description": "Applicant's name." },
+        "company": { "type": "string", "description": "Applicant's company name." },
+        "contact": { "type": "string", "description": "Applicant's contact number." },
+        "email": { "type": "string", "format": "email", "description": "Applicant's email address." },
+        "productName": { "type": "string", "description": "Name of the product to be manufactured." },
+        "description": { "type": "string", "description": "Detailed description of the product." },
+        "targetPrice": { "type": "string", "description": "Desired target price per unit." },
+        "moq": { "type": "string", "description": "Desired initial minimum order quantity." },
+        "referenceUrl": { "type": "string", "format": "uri", "description": "URL to a reference product or website." },
+        "referenceFileName": { "type": "string", "description": "Name of the uploaded reference file." },
+        "answers": { "type": "object", "description": "Map of question IDs to scores." },
+        "totalScore": { "type": "integer", "description": "Total calculated score for the application." },
+        "status": { "type": "string", "enum": ["상담 진행", "보완 요청", "미진행"], "description": "Current status of the application." },
+        "date": { "type": "string", "description": "Submission date and time string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server-side timestamp of creation." },
+        "postStatus": { "type": "string", "enum": ["상담 완료", "후속 상담 필요", "생산 진행 확정", "종료"], "description": "Status after consultation." },
+        "consultationNotes": { "type": "string", "description": "Notes from the consultation." }
+      },
+      "required": ["name", "company", "contact", "email", "productName", "description", "targetPrice", "moq", "totalScore", "status"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A scheduled consultation booking with payment information.",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "description": "The ID of the associated application." },
+        "date": { "type": "string", "format": "date", "description": "Scheduled date (YYYY-MM-DD)." },
+        "time": { "type": "string", "description": "Scheduled time slot (HH:mm)." },
+        "amount": { "type": "number", "description": "Paid amount." },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "bank_transfer_pending"], "description": "Booking status." },
+        "orderId": { "type": "string", "description": "Unique order ID for payment tracking." },
+        "paymentKey": { "type": "string", "description": "Toss Payments key." },
+        "paymentMethod": { "type": "string", "description": "Payment method used." },
+        "userEmail": { "type": "string", "format": "email", "description": "Email of the user who booked." },
+        "userUid": { "type": "string", "description": "Firebase Auth UID of the user who booked." },
+        "invoiceType": { "type": "string", "enum": ["none", "cash", "tax"], "description": "Type of invoice requested." },
+        "invoiceData": { "type": "object", "description": "Data for the requested invoice." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp." },
+        "confirmedAt": { "type": "string", "format": "date-time", "description": "Confirmation timestamp." }
+      },
+      "required": ["applicationId", "date", "time", "amount", "status", "orderId"]
+    },
+    "BookingBlackout": {
+      "title": "BookingBlackout",
+      "description": "A date that is blocked for bookings.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date", "description": "The blocked date (YYYY-MM-DD)." },
+        "reason": { "type": "string", "description": "Reason for the blackout." },
+        "updatedByEmail": { "type": "string", "format": "email", "description": "Email of the admin who set the blackout." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp." }
+      },
+      "required": ["date"]
+    },
+    "User": {
+      "title": "User",
+      "description": "System user with role-based access control.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "description": "User's email address." },
+        "role": { "type": "string", "enum": ["admin", "user"], "description": "User's role." },
+        "displayName": { "type": "string", "description": "User's display name." },
+        "photoURL": { "type": "string", "format": "uri", "description": "User's profile photo URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/applications/{applicationId}": {
+      "schema": "Application",
+      "description": "Collection of manufacturing consultation applications."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Collection of scheduled consultation bookings."
+    },
+    "/bookingBlackouts/{date}": {
+      "schema": "BookingBlackout",
+      "description": "Collection of dates blocked for bookings."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of system users."
+    }
+  }
+}
