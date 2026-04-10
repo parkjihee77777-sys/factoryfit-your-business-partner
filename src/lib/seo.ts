@@ -4,7 +4,7 @@ export const SEO_CONFIG = {
   siteName: 'FactoryFit',
   canonicalBase: 'https://factoryfit.co.kr',
   defaultKeywords: '팩토리핏, FactoryFit, 중국 제조 대행, 자체 브랜드 제품 만들기, 중국 공장 소통 대행, 제품 개발 대행, 중국 OEM ODM, 중국 공장 매칭, 샘플 제작 중국, 중국 생산 관리, 수입 통관 대행, 제조 파트너, 셀러 제품 제조, 나만의 제품 제조',
-  defaultOgImage: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDjwt4pFh4jHiDF8y0YrbvvtHPhPVte788emmA5jn4F983nVa3l156XtAZ46uASCbP3yJwFeYe6ncXakPxS0AZCse6MjrLFKObDL7NlU9i8guNDovtMsIYbD2b9kIu5mHeFQV1wxxw8uMs_kkGX3aFDN9AqRzxF7iTgYcQ_3IhbFAKdXf53D9r1GuaotTqEZydVoUGnv8U0bFkB88PxnSf4Q-4UblPNRFfOafY4R5jdmUefIHH6mC3OQoF6ZRkNmm7AcqMvBp0T34o',
+  defaultOgImage: 'https://factoryfit.co.kr/og-image.png',
   twitterHandle: '@factoryfit',
 };
 
@@ -19,14 +19,26 @@ export type SEOProps = {
   structuredData?: object;
 };
 
+/**
+ * Generates an absolute URL for SEO purposes.
+ * Ensures the root path has a trailing slash and subpaths are correctly appended.
+ */
 export const getAbsoluteUrl = (path?: string): string => {
-  const base = SEO_CONFIG.canonicalBase;
+  const base = SEO_CONFIG.canonicalBase; // 'https://factoryfit.co.kr'
+  
+  // If path is missing or is root, return base with trailing slash
   if (!path || path === '/') {
     return `${base}/`;
   }
+  
+  // If it's already an absolute URL, return as is
   if (path.startsWith('http')) {
     return path;
   }
+  
+  // Ensure path starts with a single slash
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  
+  // Combine base and path
   return `${base}${normalizedPath}`;
 };

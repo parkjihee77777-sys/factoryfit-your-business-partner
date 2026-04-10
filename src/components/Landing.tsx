@@ -31,31 +31,84 @@ export default function Landing() {
         canonical="/"
         structuredData={{
           "@context": "https://schema.org",
-          "@type": "FAQPage",
-          "mainEntity": [
+          "@graph": [
             {
-              "@type": "Question",
-              "name": "중국 공장 매칭은 어떻게 이루어지나요?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "FactoryFit의 검증된 데이터베이스와 현지 네트워크를 통해 제품 카테고리에 최적화된 공장을 매칭해 드립니다."
+              "@type": "LocalBusiness",
+              "name": "팩토리핏 FactoryFit",
+              "alternateName": "제이제이 인터내셔널",
+              "url": "https://factoryfit.co.kr",
+              "logo": "https://factoryfit.co.kr/og-image.png",
+              "image": "https://factoryfit.co.kr/og-image.png",
+              "description": "중국 제조 대행, 자체 브랜드 제품 개발, 샘플 제작, 품질 관리, 통관, 물류까지 원스톱으로 대행합니다.",
+              "email": "jjtemporary@naver.com",
+              "address": {
+                "@type": "PostalAddress",
+                "streetAddress": "노해로 33길 60",
+                "addressLocality": "강북구",
+                "addressRegion": "서울",
+                "addressCountry": "KR"
               }
             },
             {
-              "@type": "Question",
-              "name": "샘플 제작 기간은 얼마나 걸리나요?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "제품의 복잡도에 따라 다르지만, 일반적으로 2주에서 4주 정도 소요됩니다."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "결제는 어떤 방식으로 진행되나요?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "간편결제 및 카드결제를 통한 안전한 결제 시스템을 지원하며, 단계별 분할 결제가 가능합니다."
-              }
+              "@type": "FAQPage",
+              "mainEntity": [
+                {
+                  "@type": "Question",
+                  "name": "상담 신청서를 제출하면 바로 진행되나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "제출 즉시 AI가 내용을 분석하여 결과를 화면에 표시합니다. 추가 검토가 필요한 경우 담당 매니저가 연락을 드립니다. 실현 가능성이 있는 아이템에 한해 구체적인 미팅이 진행되며, AI 진단 점수에 따라 우선순위가 결정됩니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "중국 공장과 직접 소통해야 하나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "아니요. FactoryFit의 현지 전담 팀이 공장 섭외부터 기술 협의, 품질 관리까지 모든 과정을 대행합니다. 고객님은 한국어 전담 매니저와만 소통하시면 되므로 언어 장벽이나 문화적 차이로 인한 리스크가 없습니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "샘플 제작 기간과 비용은 어느 정도인가요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "제품의 복잡도에 따라 다르지만, 통상적으로 2주에서 4주 정도 소요됩니다. 비용은 기성품 수정의 경우 수십만 원대, 신규 금형 제작이 필요한 경우 수백만 원에서 수천만 원까지 다양합니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "품질 관리는 어떻게 이루어지나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "샘플 단계에서 만들어진 샘플을 기준으로 총 생산량의 5% 검품이 기본으로 포함되어 있습니다. 전수 검사가 필요한 경우 담당 매니저와 별도 상담을 진행할 수 있습니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "결제 대금은 어떻게 송금하나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "FactoryFit의 안전 결제 시스템을 통해 한국 원화로 입금하시면 됩니다. 간편결제 및 카드결제를 지원하며, 당일 환율을 적용하여 현지 공장에 외화로 송금합니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "수입 통관과 물류도 대행해 주시나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "네. 해상/항공 운송 예약부터 관세사 협업을 통한 통관 업무, 한국 내 내륙 운송까지 원스톱으로 처리합니다. 고객님은 창고에서 제품을 받기만 하시면 됩니다."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "지식재산권(IP) 보호는 어떻게 보장받나요?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "모든 프로젝트 시작 전 NDA(비밀유지계약)를 체결하며, 핵심 기술이나 디자인이 유출되지 않도록 공정 분할 생산이나 보안 계약을 통해 철저히 관리합니다."
+                  }
+                }
+              ]
             }
           ]
         }}
