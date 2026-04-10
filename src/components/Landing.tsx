@@ -26,8 +26,8 @@ export default function Landing() {
   return (
     <div className="bg-[#0A0A0A] relative">
       <SEO 
-        title="팩토리핏 FactoryFit | 중국 제조 및 제품 개발 파트너"
-        description="중국 샘플 개발부터 양산까지, 팩토리핏(FactoryFit)이 제조의 불확실성을 줄여드립니다. MOQ, 개발비, 제품 단가 분석을 통해 검증된 생산 파트너십을 제안합니다."
+        title="팩토리핏 FactoryFit | 중국 제조 대행 · 자체 브랜드 제품 개발 파트너"
+        description="내 브랜드 제품을 중국에서 만들고 싶으신가요? 팩토리핏(FactoryFit)은 중국 공장 소통부터 샘플 제작, 품질 관리, 통관, 물류까지 원스톱으로 대행합니다. 제조 경험이 없어도 괜찮습니다."
         canonical="/"
         structuredData={{
           "@context": "https://schema.org",
