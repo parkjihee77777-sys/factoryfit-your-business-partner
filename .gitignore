@@ -7,3 +7,4 @@ coverage/
 .env*
 !.env.example
 env-cloudrun.yaml 
+"factoryfit-agents/*.json" 
