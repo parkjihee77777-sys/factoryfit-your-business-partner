@@ -546,9 +546,7 @@ export default function BookingFlow({ applicationId, onComplete }: BookingFlowPr
     }
 
     if (!bankTransferEnabled) {
-      setPaymentError(bookingConfig.bankTransfer.unavailableMessage);
-      setBankTransferState('error');
-      return;
+      console.warn('>>> [BOOKING_FLOW] bankTransfer not configured — proceeding with reservation anyway');
     }
 
     if (selectedDateBlackoutReason) {
@@ -1059,8 +1057,7 @@ export default function BookingFlow({ applicationId, onComplete }: BookingFlowPr
                     !selectedTime ||
                     !!selectedDateBlackoutReason ||
                     isSelectedTimeReserved ||
-                    !bookingBackendReady ||
-                    !bankTransferEnabled
+                    !bookingBackendReady
                   }
                   className="flex-1 bg-primary-container px-6 py-4 text-sm font-headline font-black uppercase tracking-[0.15em] text-on-primary-fixed transition hover:bg-primary disabled:opacity-50"
                 >

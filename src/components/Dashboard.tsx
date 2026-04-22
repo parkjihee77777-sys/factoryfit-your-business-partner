@@ -1,9 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Download, Search, Filter, LogOut, ChevronRight, ChevronLeft, Calendar, User, Building2, Phone, FileText, ExternalLink, MessageSquare, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { updateApplicationStatus } from '../utils/statusUpdater';
 import BookingOperationsPanel from './BookingOperationsPanel';
 import SEO from './SEO';
 
@@ -48,6 +49,7 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
@@ -221,10 +223,7 @@ export default function Dashboard() {
   const updatePostStatus = async (appId: string, postStatus: string, notes: string) => {
     setIsUpdating(true);
     try {
-      const { doc, updateDoc } = await import('firebase/firestore');
-      const appRef = doc(db, 'applications', appId);
-      await updateDoc(appRef, {
-        postStatus,
+      await updateApplicationStatus(appId, undefined, postStatus, {
         consultationNotes: notes
       });
     } catch (error) {
@@ -277,8 +276,12 @@ export default function Dashboard() {
         canonical="/dashboard"
         noindex={true}
       />
+      {/* Mobile menu overlay */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 bg-black/60 z-30 md:hidden" onClick={() => setMobileMenuOpen(false)} />
+      )}
       {/* Sidebar Navigation */}
-      <aside className="fixed left-0 top-0 h-full w-64 bg-[#0E0E0E] flex flex-col z-40">
+      <aside className={`fixed left-0 top-0 h-full w-64 bg-[#0E0E0E] flex-col z-40 ${mobileMenuOpen ? 'flex' : 'hidden md:flex'}`}>
         <div className="p-8">
           <Link to="/" className="text-xl font-black text-[#FF7A00] font-headline tracking-widest hover:opacity-80 transition-opacity">
             팩토리핏 FactoryFit
@@ -330,17 +333,22 @@ export default function Dashboard() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="ml-64 min-h-screen bg-surface flex flex-col relative">
-        <header className="sticky top-0 z-30 bg-[#131313] w-full px-12 py-6 flex justify-between items-center border-b border-outline-variant/10">
-          <div className="flex flex-col">
-            <h2 className="text-3xl font-headline font-black tracking-tight uppercase text-on-surface">Dashboard</h2>
+      <main className="md:ml-64 min-h-screen bg-surface flex flex-col relative">
+        <header className="sticky top-0 z-30 bg-[#131313] w-full px-4 md:px-12 py-4 md:py-6 flex justify-between items-center border-b border-outline-variant/10">
+          <div className="flex items-center gap-4">
+            <button className="md:hidden text-[#FF7A00]" onClick={() => setMobileMenuOpen(true)}>
+              <span className="material-symbols-outlined">menu</span>
+            </button>
+            <div className="flex flex-col">
+            <h2 className="text-xl md:text-3xl font-headline font-black tracking-tight uppercase text-on-surface">Dashboard</h2>
             <div className="flex items-center gap-2 mt-1">
               <span className="h-1 w-8 bg-primary-container"></span>
               <span className="text-[10px] font-headline tracking-[0.2em] text-secondary uppercase">Active Applications Stream</span>
             </div>
           </div>
-          <div className="flex items-center gap-8">
-            <div className="relative group">
+          </div>
+          <div className="flex items-center gap-4 md:gap-8">
+            <div className="relative group hidden md:block">
               <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-sm opacity-30">search</span>
               <input 
                 className="bg-surface-container-high border-none text-on-surface pl-10 pr-4 py-2 w-64 focus:ring-1 focus:ring-primary-container font-headline text-xs tracking-widest placeholder:opacity-30" 
@@ -350,13 +358,13 @@ export default function Dashboard() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 md:gap-4">
               <button 
                 onClick={downloadCSV}
-                className="flex items-center gap-2 bg-surface-container-high hover:bg-surface-container-highest text-secondary hover:text-on-surface px-4 py-2 transition-all border border-outline-variant/10"
+                className="flex items-center gap-2 bg-surface-container-high hover:bg-surface-container-highest text-secondary hover:text-on-surface px-2 md:px-4 py-2 transition-all border border-outline-variant/10"
               >
                 <span className="material-symbols-outlined text-sm">download</span>
-                <span className="text-[10px] font-headline font-black tracking-widest uppercase">Export CSV</span>
+                <span className="hidden md:block text-[10px] font-headline font-black tracking-widest uppercase">Export CSV</span>
               </button>
               <button className="material-symbols-outlined text-secondary hover:text-primary transition-colors">notifications</button>
               <button className="material-symbols-outlined text-secondary hover:text-primary transition-colors">settings</button>
@@ -367,11 +375,11 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="p-12 space-y-12">
+        <div className="p-4 md:p-12 space-y-6 md:space-y-12">
           <BookingOperationsPanel userEmail={user?.email || null} />
 
           {/* Legend Bar / Filters */}
-          <section className="grid grid-cols-4 gap-4">
+          <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <button 
               onClick={() => setStatusFilter('ALL')}
               className={`text-left p-4 border-l-4 transition-all ${statusFilter === 'ALL' ? 'bg-primary-container/10 border-primary-container shadow-md' : 'bg-surface-container border-outline-variant/30 hover:border-primary-container/50'}`}
@@ -471,7 +479,7 @@ export default function Dashboard() {
 
           {/* Detailed Inspection */}
           {selectedApp && (
-            <section className="grid grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="col-span-12">
                 <h3 className="text-xl font-headline font-black tracking-widest uppercase mb-6 flex items-center gap-4">
                   <span className="w-12 h-[2px] bg-primary-container"></span>

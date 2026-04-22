@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { notifyPaymentCompleted } from '../utils/statusUpdater';
 import SEO from './SEO';
 
 interface PaymentConfirmError {
@@ -64,6 +65,14 @@ export default function PaymentSuccess() {
 
         if (response.ok) {
           setStatus('success');
+          notifyPaymentCompleted(orderId, {
+            paymentKey,
+            amount: Number(amount),
+          }).then(result => {
+            console.log('>>> [PAYMENT_SUCCESS] AGENTS_WEBHOOK_RESULT:', result);
+          }).catch(webhookError => {
+            console.warn('>>> [PAYMENT_SUCCESS] AGENTS_WEBHOOK_FAIL_CONTINUE:', webhookError);
+          });
           return;
         }
 

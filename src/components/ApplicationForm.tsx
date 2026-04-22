@@ -4,6 +4,7 @@ import { db, storage, auth as firebaseAuth, firebaseConfig } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { notifyApplicationSubmitted } from '../utils/statusUpdater';
 import SEO from './SEO';
 
 const questions = [
@@ -531,6 +532,24 @@ export default function ApplicationForm() {
         else console.warn('>>> [SUBMIT] NOTIFY_FAIL_CONTINUE: Status', res.status);
       }).catch(notifyError => {
         console.warn('>>> [SUBMIT] NOTIFY_FAIL_CONTINUE:', notifyError);
+      });
+
+      // 5-b. Trigger factoryfit-agents webhook (Non-blocking)
+      notifyApplicationSubmitted(docRef.id, {
+        applicationId: applicationData.id,
+        formData: {
+          ...formData,
+          email: formData.email,
+          contact: formData.contact
+        },
+        totalScore,
+        status,
+        referenceFileName: uploadedFileName,
+        referenceFileUrl: uploadedFileUrl
+      }).then(result => {
+        console.log('>>> [SUBMIT] AGENTS_WEBHOOK_RESULT:', result);
+      }).catch(webhookError => {
+        console.warn('>>> [SUBMIT] AGENTS_WEBHOOK_FAIL_CONTINUE:', webhookError);
       });
 
       const navigateState = { 

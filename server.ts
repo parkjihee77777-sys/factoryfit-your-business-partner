@@ -1431,6 +1431,33 @@ async function getMonthlyBookingAvailability(db: Firestore, month: string) {
   };
 }
 
+function notifyAgentsWebhook(path: string, body: Record<string, unknown>): void {
+  const baseUrl = process.env.AGENTS_API_URL || "http://localhost:8080";
+  const internalKey = process.env.INTERNAL_KEY || "";
+  const url = `${baseUrl}${path}`;
+
+  axios
+    .post(url, body, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(internalKey ? { "X-Internal-Key": internalKey } : {}),
+      },
+      timeout: 5000,
+    })
+    .then((response) => {
+      console.log(
+        `>>> [AGENTS_WEBHOOK] ${path} OK (${response.status})`,
+      );
+    })
+    .catch((error) => {
+      const detail =
+        (error as { response?: { status?: number; data?: unknown } })?.response
+          ?.status ||
+        (error instanceof Error ? error.message : String(error));
+      console.warn(`>>> [AGENTS_WEBHOOK] ${path} FAIL:`, detail);
+    });
+}
+
 async function startServer() {
   const firebaseConfig = readFirebaseAppletConfig();
   const firebaseAdminManager = createFirebaseAdminManager(firebaseConfig);
@@ -2236,6 +2263,16 @@ async function startServer() {
 
       void Promise.allSettled(notificationTasks);
 
+      notifyAgentsWebhook("/webhooks/booking-status-change", {
+        bookingId: docRef.id,
+        status: "bank_transfer_pending",
+        payload: {
+          name: applicationContact.customerName || null,
+          bookingAt: `${date} ${time}`,
+          amount: Number(amount),
+        },
+      });
+
       return res.json({ success: true, orderId, bookingId: docRef.id });
     } catch (error) {
       console.error(">>> [BANK_API] FINAL_ERROR:", error);
@@ -2322,6 +2359,25 @@ async function startServer() {
             { route: "/payment/confirm" },
           );
         }
+
+        notifyAgentsWebhook("/webhooks/booking-status-change", {
+          bookingId: bookingDoc.id,
+          status: "confirmed",
+          payload: {
+            name: customerName,
+            bookingAt: `${date} ${time}`,
+            amount: Number(amount),
+          },
+        });
+
+        notifyAgentsWebhook("/webhooks/payment-completed", {
+          bookingId: bookingDoc.id,
+          payload: {
+            name: customerName,
+            amount: Number(amount),
+            paymentKey,
+          },
+        });
 
         const notificationTasks: Array<Promise<NotificationDispatchResult>> = [
           sendMailBestEffort(
