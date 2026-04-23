@@ -1,0 +1,38 @@
+# Node
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+oauth-token.json
+.sa_b64.tmp
+.fb_b64.tmp
+.env.cloudrun.yaml
+
+# Service account keys
+gen-lang-client-*.json
+*-firebase-adminsdk-*.json
+*-service-account*.json
+*-credentials*.json
+
+# Git / editor
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temp
+*.log
+logs/
+tmp/
+temp/
+
+# Docs
+README.md
+*.md

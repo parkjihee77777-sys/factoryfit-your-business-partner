@@ -6,5 +6,16 @@ coverage/
 *.log
 .env*
 !.env.example
-env-cloudrun.yaml 
-"factoryfit-agents/*.json" 
+env-cloudrun.yaml
+.firebase/
+*.tmp
+
+# Service account keys (NEVER commit)
+factoryfit-agents/gen-lang-client-*.json
+factoryfit-agents/*-firebase-adminsdk-*.json
+factoryfit-agents/*-service-account*.json
+factoryfit-agents/*-credentials*.json
+factoryfit-agents/oauth-token.json
+factoryfit-agents/.sa_b64.tmp
+factoryfit-agents/.fb_b64.tmp
+factoryfit-agents/.env.cloudrun.yaml

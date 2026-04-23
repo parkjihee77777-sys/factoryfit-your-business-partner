@@ -11,9 +11,9 @@ export const config = {
   port: Number(process.env.PORT || 8080),
   internalApiKey: process.env.INTERNAL_API_KEY || process.env.INTERNAL_KEY || '',
 
-  claude: {
-    apiKey: process.env.ANTHROPIC_API_KEY || '',
-    model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-20250514'
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY || '',
+    model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
   },
 
   firebase: {
@@ -38,6 +38,17 @@ export const config = {
   urls: {
     site: process.env.SITE_URL || 'https://factoryfit.co.kr',
     dashboard: process.env.DASHBOARD_URL || 'https://factoryfit.co.kr/dashboard'
+  },
+
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim())
+    .filter(Boolean),
+
+  googleSheets: {
+    credentialsPath: process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
+    serviceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '',
+    folderId: process.env.GOOGLE_SHEETS_FOLDER_ID || ''
   }
 };
 

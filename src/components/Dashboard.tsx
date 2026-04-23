@@ -50,6 +50,9 @@ export default function Dashboard() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [specSheetIds, setSpecSheetIds] = useState<Set<string>>(new Set());
+  const [isGeneratingSpec, setIsGeneratingSpec] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
@@ -117,11 +120,57 @@ export default function Dashboard() {
       console.error("Firestore Error (Bookings): ", error);
     });
 
+    const unsubscribeSpecSheets = onSnapshot(
+      collection(db, 'specSheets'),
+      (snapshot) => {
+        const ids = new Set<string>();
+        snapshot.docs.forEach(d => ids.add(d.id));
+        setSpecSheetIds(ids);
+      },
+      (error) => {
+        console.error("Firestore Error (SpecSheets): ", error);
+      }
+    );
+
     return () => {
       unsubscribeApps();
       unsubscribeBookings();
+      unsubscribeSpecSheets();
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const generateSpecSheet = async (applicationDocId: string) => {
+    setIsGeneratingSpec(true);
+    try {
+      const baseUrl = import.meta.env.VITE_AGENTS_API_URL || 'http://localhost:8080';
+      const internalKey = import.meta.env.VITE_INTERNAL_KEY || '';
+      const response = await fetch(`${baseUrl}/agent/spec-sheet`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(internalKey ? { 'X-Internal-Key': internalKey } : {}),
+        },
+        body: JSON.stringify({ applicationId: applicationDocId }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body?.ok === false) {
+        const msg = body?.error || `HTTP ${response.status}`;
+        setToast({ message: `스펙시트 생성 실패: ${msg}`, type: 'error' });
+        return;
+      }
+      setToast({ message: '스펙시트 생성 완료!', type: 'success' });
+    } catch (err: any) {
+      setToast({ message: `스펙시트 생성 실패: ${err?.message || '네트워크 오류'}`, type: 'error' });
+    } finally {
+      setIsGeneratingSpec(false);
+    }
+  };
 
   const handleLogin = async () => {
     const provider = new GoogleAuthProvider();
@@ -594,8 +643,8 @@ export default function Dashboard() {
                                 onClick={() => updatePostStatus(selectedApp.docId, status, selectedApp.consultationNotes || '')}
                                 disabled={isUpdating}
                                 className={`px-3 py-2 text-[10px] font-headline font-bold tracking-widest uppercase border transition-all ${
-                                  selectedApp.postStatus === status 
-                                    ? 'bg-secondary text-on-secondary border-secondary' 
+                                  selectedApp.postStatus === status
+                                    ? 'bg-secondary text-on-secondary border-secondary'
                                     : 'border-outline-variant/30 text-secondary hover:border-secondary'
                                 }`}
                               >
@@ -604,6 +653,60 @@ export default function Dashboard() {
                             ))}
                           </div>
                         </div>
+
+                        {(() => {
+                          const booking = getBookingForApp(selectedApp.id);
+                          const bookingStatus = booking?.status;
+                          const isEligible = bookingStatus === 'confirmed' || bookingStatus === 'bank_transfer_pending';
+                          const hasSpec = specSheetIds.has(selectedApp.docId);
+                          const disabledReason = !isEligible
+                            ? '입금 완료 또는 예약 확정된 신청서만 생성할 수 있습니다.'
+                            : '';
+                          return (
+                            <div>
+                              <p className="text-[10px] font-headline font-black tracking-widest text-secondary uppercase mb-3">Spec Sheet Generation</p>
+                              <button
+                                onClick={() => generateSpecSheet(selectedApp.docId)}
+                                disabled={!isEligible || isGeneratingSpec}
+                                className={`w-full px-3 py-3 text-[11px] font-headline font-black tracking-widest uppercase border transition-all flex items-center justify-center gap-2 ${
+                                  !isEligible
+                                    ? 'border-outline-variant/20 text-outline-variant cursor-not-allowed'
+                                    : hasSpec
+                                      ? 'border-primary-container text-primary-container hover:bg-primary-container hover:text-on-primary-fixed'
+                                      : 'bg-primary-container text-on-primary-fixed border-primary-container hover:bg-primary'
+                                }`}
+                                title={disabledReason || undefined}
+                              >
+                                {isGeneratingSpec ? (
+                                  <>
+                                    <span className="material-symbols-outlined text-sm animate-spin">sync</span>
+                                    생성 중...
+                                  </>
+                                ) : hasSpec ? (
+                                  <>
+                                    <span className="material-symbols-outlined text-sm">refresh</span>
+                                    스펙시트 재생성
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="material-symbols-outlined text-sm">description</span>
+                                    스펙시트 생성
+                                  </>
+                                )}
+                              </button>
+                              {!isEligible && (
+                                <p className="mt-2 text-[10px] text-outline-variant tracking-wide">
+                                  {disabledReason}
+                                </p>
+                              )}
+                              {isEligible && hasSpec && (
+                                <p className="mt-2 text-[10px] text-primary-container tracking-wide">
+                                  이미 생성된 스펙시트가 있습니다. 재생성 시 덮어쓰기됩니다.
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         <div>
                           <p className="text-[10px] font-headline font-black tracking-widest text-secondary uppercase mb-3">Consultation Notes</p>
@@ -633,6 +736,31 @@ export default function Dashboard() {
           )}
         </div>
       </main>
+
+      {toast && (
+        <div
+          className={`fixed bottom-8 right-8 z-50 flex items-center gap-3 px-6 py-4 border-l-4 shadow-2xl animate-in fade-in slide-in-from-bottom-4 ${
+            toast.type === 'success'
+              ? 'bg-primary-container text-on-primary-fixed border-primary'
+              : 'bg-error/90 text-white border-error'
+          }`}
+          role="status"
+        >
+          <span className="material-symbols-outlined text-xl">
+            {toast.type === 'success' ? 'check_circle' : 'error'}
+          </span>
+          <span className="text-sm font-headline font-black tracking-wider uppercase">
+            {toast.message}
+          </span>
+          <button
+            onClick={() => setToast(null)}
+            className="ml-2 text-xs opacity-70 hover:opacity-100"
+            aria-label="닫기"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

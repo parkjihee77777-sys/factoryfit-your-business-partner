@@ -1,5 +1,5 @@
 import { admin, db } from '../config/firebase.js';
-import { completeJson } from '../services/claudeService.js';
+import { completeJson } from '../services/openaiService.js';
 import { logger } from '../utils/logger.js';
 
 const SCHEMA_HINT = `{

@@ -5,6 +5,7 @@ import { errorHandler } from './src/middleware/errorHandler.js';
 import { logger } from './src/utils/logger.js';
 import agentsRouter from './src/routes/agents.js';
 import webhooksRouter from './src/routes/webhooks.js';
+import oauthRouter from './src/routes/oauth.js';
 
 initFirebase();
 
@@ -52,6 +53,7 @@ app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
 app.use('/agent', agentsRouter);
 app.use('/webhooks', webhooksRouter);
+app.use('/oauth', oauthRouter);
 
 app.use(errorHandler);
 

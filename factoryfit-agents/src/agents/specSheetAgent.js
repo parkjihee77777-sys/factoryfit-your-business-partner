@@ -1,112 +1,103 @@
 import { admin, db } from '../config/firebase.js';
-import { completeJson, completeText } from '../services/claudeService.js';
+import { completeJson } from '../services/openaiService.js';
+import { createSpecSheet } from '../services/googleSheetsService.js';
 import { logger } from '../utils/logger.js';
 
-const SCHEMA_HINT = `{
-  "clientInfo": { "name": string, "contact": string, "platform": string },
-  "productSpec": {
-    "productName": string,
-    "category": string,
-    "targetPrice": string,
-    "targetMOQ": string,
-    "keyFeatures": string[],
-    "referenceProducts": string[],
-    "certRequired": string[],
-    "packagingNotes": string,
-    "colorOptions": string[],
-    "sizeOptions": string[]
-  }
+const SPEC_ITEMS_SCHEMA = `{
+  "specItems": [
+    { "항목": string }
+  ]
 }`;
 
-function buildExtractionPrompt(application) {
-  const ans = application.answers || application.questions || application;
-  return `다음은 팩토리핏 컨설팅 신청서의 10문항 답변이다. 이 데이터를 스펙시트 JSON 구조로 정리하라.
+function buildSpecItemsPrompt(application) {
+  return `너는 중국 공장 소싱·제조 전문가다. 아래 제품 정보를 보고, 이 제품을 실제로 개발·발주하기 위해 확정이 필요한 세부 스펙 항목들을 생성하라.
 
-[신청서 원본 데이터]
-${JSON.stringify(ans, null, 2)}
+[제품 정보]
+제품명: ${application.productName || '(미입력)'}
+제품 설명: ${application.description || '(미입력)'}
+희망 단가: ${application.targetPrice || '(미입력)'}
+희망 MOQ: ${application.moq || '(미입력)'}
+참고 URL: ${application.referenceUrl || '(없음)'}
 
 [지침]
-- clientInfo.platform 은 "쿠팡", "스마트스토어", "자사몰", "기타" 중 하나로 정규화
-- productSpec.category 는 단일 카테고리 라벨 (예: "주방용품", "반려동물용품", "미용기기")
-- keyFeatures 는 3~6개, 각 20자 이내 한국어
-- referenceProducts 는 신청서에 명시된 레퍼런스만 (없으면 빈 배열)
-- certRequired: KC, 전파, 식품, 의료기기 등에서 해당되는 것만 (추정 금지, 없으면 빈 배열)
-- targetPrice, targetMOQ 는 신청서에 있는 문자열 그대로 (예: "5000원 이하", "500개")
-- colorOptions / sizeOptions 는 신청서에 명시된 것만 (없으면 빈 배열)
-- 값이 없으면 빈 문자열 또는 빈 배열로 두되 키는 반드시 포함`;
-}
-
-async function generateConsultingNotes(spec) {
-  const category = spec.productSpec?.category || '미분류';
-  const platform = spec.clientInfo?.platform || '미정';
-  const price = spec.productSpec?.targetPrice || '미정';
-  const features = (spec.productSpec?.keyFeatures || []).join(', ') || '명시 없음';
-
-  const user = `다음 스펙시트 요약을 한 문장으로 정리하라. 반드시 아래 형식을 따를 것:
-
-"이 고객은 [카테고리] 제품을 [플랫폼]에서 판매 예정이며, 희망 단가는 [금액], 핵심 요구사항은 [요약]입니다."
-
-- 카테고리: ${category}
-- 플랫폼: ${platform}
-- 희망 단가: ${price}
-- 핵심 요구사항 키워드: ${features}
-
-문장만 출력하라. 따옴표, 접두어, 설명 없이 본문 한 줄만.`;
-
-  const text = await completeText({ user, maxTokens: 300, temperature: 0.2 });
-  return text.replace(/^["'\s]+|["'\s]+$/g, '').split('\n')[0].trim();
+- 제품 카테고리를 먼저 추론한 뒤, 해당 카테고리에서 개발/생산 시 반드시 확정해야 하는 실무 스펙 항목을 나열하라.
+- 항목명은 한국어로 10~20자 이내, 명사/명사구 형태 (예: "충전 출력 와트수", "방수 등급 (IPXX)", "배터리 용량(mAh)")
+- 재질·치수·전기사양·인증·포장·라벨·동봉 구성품·색상·사이즈·옵션·내수성 등 실제 공장 확인이 필요한 항목을 빠짐없이 포함하라.
+- 너무 일반적인 "품질", "디자인" 같은 추상 항목은 금지.
+- 최소 15개, 최대 25개.
+- 출력은 JSON: { "specItems": [{ "항목": "..." }, ...] }`;
 }
 
 export async function runSpecSheetAgent({ applicationId, application }) {
   if (!applicationId) throw new Error('applicationId required');
+  console.log('>>> [SPEC_SHEET_AGENT] ENTER applicationId=%s', applicationId);
 
+  // 1) Load application if not provided
   let appDoc = application;
   if (!appDoc) {
     const snap = await db().collection('applications').doc(applicationId).get();
     if (!snap.exists) throw new Error(`application not found: ${applicationId}`);
-    appDoc = { id: snap.id, ...snap.data() };
+    appDoc = { docId: snap.id, ...snap.data() };
   }
+  console.log('>>> [SPEC_SHEET_AGENT] application loaded: productName=%s name=%s', appDoc.productName, appDoc.name);
 
+  // 2) Ask OpenAI for spec items
   const extracted = await completeJson({
-    system: '너는 팩토리핏의 컨설팅 접수 담당자다. 신청서에서 스펙시트 구조로 정확히 정보를 추출한다.',
-    user: buildExtractionPrompt(appDoc),
-    schemaHint: SCHEMA_HINT,
+    system: '너는 팩토리핏의 제조 컨설턴트다. 제품별로 실제 공장 발주에 필요한 스펙 항목을 한국어로 구체적이고 실무적으로 생성한다.',
+    user: buildSpecItemsPrompt(appDoc),
+    schemaHint: SPEC_ITEMS_SCHEMA,
     maxTokens: 2048,
-    temperature: 0.1
+    temperature: 0.3
   });
 
-  const clientInfo = {
-    name: extracted.clientInfo?.name || appDoc.name || '',
-    contact: extracted.clientInfo?.contact || appDoc.contact || appDoc.email || appDoc.phone || '',
-    platform: extracted.clientInfo?.platform || ''
+  let specItems = Array.isArray(extracted.specItems) ? extracted.specItems : [];
+  // Normalize to { 항목 } shape
+  specItems = specItems
+    .map((it) => {
+      if (typeof it === 'string') return { 항목: it };
+      if (it && typeof it === 'object') return { 항목: it['항목'] || it.name || it.title || '' };
+      return null;
+    })
+    .filter((it) => it && it['항목']);
+
+  if (specItems.length < 3) {
+    throw new Error(`OpenAI returned too few spec items (${specItems.length})`);
+  }
+  console.log('>>> [SPEC_SHEET_AGENT] generated %d spec items', specItems.length);
+
+  // 3) Build application object passed to sheet builder
+  //    `id` = user-facing application id (FF-...), fallbacks cover legacy docs
+  const applicationForSheet = {
+    id: appDoc.id || appDoc.docId || applicationId,
+    name: appDoc.name || '',
+    company: appDoc.company || '',
+    contact: appDoc.contact || '',
+    email: appDoc.email || '',
+    productName: appDoc.productName || '',
+    description: appDoc.description || '',
+    targetPrice: appDoc.targetPrice || '',
+    moq: appDoc.moq || '',
+    referenceUrl: appDoc.referenceUrl || ''
   };
 
-  const productSpec = {
-    productName: extracted.productSpec?.productName || '',
-    category: extracted.productSpec?.category || '',
-    targetPrice: extracted.productSpec?.targetPrice || '',
-    targetMOQ: extracted.productSpec?.targetMOQ || '',
-    keyFeatures: Array.isArray(extracted.productSpec?.keyFeatures) ? extracted.productSpec.keyFeatures : [],
-    referenceProducts: Array.isArray(extracted.productSpec?.referenceProducts) ? extracted.productSpec.referenceProducts : [],
-    certRequired: Array.isArray(extracted.productSpec?.certRequired) ? extracted.productSpec.certRequired : [],
-    packagingNotes: extracted.productSpec?.packagingNotes || '',
-    colorOptions: Array.isArray(extracted.productSpec?.colorOptions) ? extracted.productSpec.colorOptions : [],
-    sizeOptions: Array.isArray(extracted.productSpec?.sizeOptions) ? extracted.productSpec.sizeOptions : []
-  };
+  // 4) Create Google Sheet
+  const sheet = await createSpecSheet({ application: applicationForSheet, specItems });
+  console.log('>>> [SPEC_SHEET_AGENT] sheet created: id=%s url=%s', sheet.spreadsheetId, sheet.spreadsheetUrl);
 
-  const consultingNotes = await generateConsultingNotes({ clientInfo, productSpec });
-
-  const specSheet = {
+  // 5) Save pointer to Firestore specSheets/{applicationId}
+  const docPayload = {
     applicationId,
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    clientInfo,
-    productSpec,
-    consultingNotes,
-    status: 'draft'
+    googleSheetUrl: sheet.spreadsheetUrl,
+    googleSheetId: sheet.spreadsheetId,
+    title: sheet.title,
+    specItems,
+    status: 'created',
+    sharedWith: sheet.shared || []
   };
 
-  await db().collection('specSheets').doc(applicationId).set(specSheet, { merge: true });
-  logger.info(`specSheet saved for ${applicationId}`);
+  await db().collection('specSheets').doc(applicationId).set(docPayload, { merge: true });
+  logger.info(`specSheet saved for ${applicationId}: ${sheet.spreadsheetUrl}`);
 
-  return { ...specSheet, createdAt: null };
+  return { ...docPayload, createdAt: null };
 }
